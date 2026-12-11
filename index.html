@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How I use 24 AI agents to review and fix code · Karthik Dholipetta Prasad</title>
+<meta name="description" content="An animated walk-through of a 24-agent AI system that reviews, challenges, fixes and tests every code change, with a human making the final call.">
+<meta property="og:title" content="How I use 24 AI agents to review and fix code">
+<meta property="og:description" content="Find problems, prove them, fix them, test the fixes. A human still makes the final call.">
+<style>
+  :root {
+    --ink: #1d232a; --muted: #5a6570; --line: #d6dde1; --bg: #ffffff; --soft: #f4f8f9;
+    --accent: #0e5a6b; --accent-2: #138a9e; --glow: #e3f1f3; --warn: #b5541c; --ok: #2f7d4f;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; color: var(--ink); background: var(--bg);
+         font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; line-height: 1.5; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+
+  header.hero { padding: 56px 0 28px; border-bottom: 1px solid var(--line); }
+  .eyebrow { color: var(--accent); font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; font-size: 13px; margin: 0 0 10px; }
+  h1 { font-size: clamp(28px, 4.4vw, 44px); line-height: 1.12; margin: 0 0 14px; letter-spacing: -0.5px; }
+  .lede { font-size: clamp(16px, 2vw, 19px); color: var(--muted); max-width: 760px; margin: 0; }
+  .facts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; padding: 0; list-style: none; }
+  .facts li { background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 14px; }
+  .facts b { color: var(--accent); }
+
+  section { padding: 40px 0 8px; }
+  h2 { font-size: 24px; margin: 0 0 6px; letter-spacing: -0.2px; }
+  .sub { color: var(--muted); margin: 0 0 18px; max-width: 760px; }
+
+  /* Flow */
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+  button { font: inherit; font-size: 15px; border-radius: 8px; border: 1px solid var(--accent); padding: 8px 16px; cursor: pointer;
+           background: #fff; color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; }
+  button:hover { filter: brightness(1.08); }
+  button:focus-visible, .node:focus-visible, .card:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+  button[disabled] { opacity: .45; cursor: default; }
+  .stepcount { color: var(--muted); font-size: 14px; margin-left: auto; }
+
+  .caption { min-height: 84px; background: var(--soft); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+             border-radius: 8px; padding: 12px 16px; margin-bottom: 14px; }
+  .caption .stage { font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); }
+  .caption p { margin: 4px 0 0; font-size: 16px; }
+
+  .diagram { border: 1px solid var(--line); border-radius: 12px; background: #fff; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .diagram svg { display: block; min-width: 940px; width: 100%; height: auto; }
+  .lane-label { font-size: 12px; fill: var(--muted); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  .lane { fill: #fafcfc; stroke: #edf1f3; }
+  .edge { fill: none; stroke: #c4ced4; stroke-width: 2; transition: stroke .35s, stroke-width .35s; }
+  .edge.on { stroke: var(--accent-2); stroke-width: 3; }
+  .edge.loop { stroke-dasharray: 5 5; }
+  .node rect { fill: #fff; stroke: #b9c5cc; stroke-width: 1.5; transition: fill .35s, stroke .35s; }
+  .node text { font-size: 14px; fill: var(--ink); pointer-events: none; }
+  .node .num { font-size: 12px; font-weight: 700; fill: #fff; }
+  .node .badge { fill: #9aa8b1; transition: fill .35s; }
+  .node { cursor: pointer; }
+  .node.on rect { fill: var(--glow); stroke: var(--accent); stroke-width: 2.5; }
+  .node.on .badge { fill: var(--accent); }
+  .node.done rect { stroke: var(--accent-2); }
+  .node.human rect { stroke: var(--warn); }
+  .node.human.on rect { fill: #fbeee6; stroke: var(--warn); }
+  .node.sel rect { stroke: var(--ink); stroke-width: 2.5; }
+  .token { fill: var(--accent); }
+  .token.back { fill: var(--warn); }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--muted); margin: 10px 2px 0; }
+  .legend span::before { content: ""; display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--accent-2); vertical-align: middle; margin-right: 6px; }
+  .legend .l2::before { border-top: 3px dashed #c4ced4; }
+  .legend .l3::before { width: 12px; height: 12px; border: 2px solid var(--warn); border-radius: 3px; }
+
+  .swipe { display: none; font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+  @media (max-width: 900px) { .swipe { display: block; } }
+  .info { margin-top: 12px; padding: 12px 16px; border: 1px dashed var(--line); border-radius: 8px; min-height: 52px; font-size: 15px; }
+  .info b { color: var(--accent); }
+
+  /* Cards */
+  .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .group { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: #fff; }
+  .group h3 { margin: 0 0 2px; font-size: 16px; }
+  .group .gsub { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+  .card { border-top: 1px solid #edf1f3; padding: 8px 0; }
+  .card:first-of-type { border-top: 0; }
+  .card .name { font-weight: 650; }
+  .card .id { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; color: var(--muted); margin-left: 6px; }
+  .card p { margin: 2px 0 0; font-size: 14.5px; color: #36404a; }
+  .card.hl { background: var(--glow); border-radius: 6px; padding-left: 8px; padding-right: 8px; }
+
+  .rails { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .rail { background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .rail b { display: block; margin-bottom: 2px; }
+  .rail p { margin: 0; font-size: 14.5px; color: #36404a; }
+
+  .why { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .why div { border-left: 3px solid var(--accent); padding: 4px 12px; }
+  .why b { display: block; }
+  .why p { margin: 2px 0 0; font-size: 14.5px; color: #36404a; }
+
+  footer { margin-top: 48px; padding: 26px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+  footer .who { color: var(--ink); font-weight: 650; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .edge, .node rect, .node .badge { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Agentic engineering</p>
+    <h1>How I use a team of 24 AI agents to review and fix code</h1>
+    <p class="lede">Every code change is checked by specialised AI agents. They find problems, try to disprove them, fix the real ones and test the fixes. A human still reviews and approves every merge.</p>
+    <ul class="facts">
+      <li><b>24</b> agents, each with one job</li>
+      <li><b>6</b> reviewers working in parallel</li>
+      <li>Every finding <b>challenged</b> before it counts</li>
+      <li><b>Human</b> makes the final call</li>
+    </ul>
+  </div>
+</header>
+
+<main>
+<section id="flow">
+  <div class="wrap">
+    <h2>Follow one code change through the system</h2>
+    <p class="sub">Press <b>Play</b> to watch a pull request move through the agents, or step through it yourself. Click any box to see what that agent does.</p>
+
+    <div class="controls">
+      <button class="primary" id="play" type="button">&#9654; Play</button>
+      <button id="prev" type="button" aria-label="Previous step">&#8592; Back</button>
+      <button id="next" type="button" aria-label="Next step">Next &#8594;</button>
+      <button id="reset" type="button">Reset</button>
+      <span class="stepcount" id="stepcount" aria-hidden="true"></span>
+    </div>
+
+    <div class="caption" aria-live="polite">
+      <div class="stage" id="cap-stage">Overview</div>
+      <p id="cap-text">Six stages: a change arrives, the agents get ready, six reviewers look for problems, a skeptic challenges every finding, a fixer repairs what survives and tests each fix, and finally the lessons are saved and a human decides.</p>
+    </div>
+
+    <p class="swipe">Swipe sideways to see the whole diagram.</p>
+    <div class="diagram">
+      <svg id="svg" viewBox="0 0 1460 640" role="img" aria-labelledby="svg-title svg-desc">
+        <title id="svg-title">Flow of a code change through 24 AI agents</title>
+        <desc id="svg-desc">A pull request is prepared by three agents and an independent reviewer, checked by six parallel reviewer agents, challenged by a skeptic, merged into one report, re-proved, fixed and tested in a loop, turned into new rules, and handed to a human who approves the merge.</desc>
+        <g id="lanes"></g>
+        <g id="edges"></g>
+        <g id="tokens"></g>
+        <g id="nodes"></g>
+      </svg>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <span>work passed along</span><span class="l2">fix-and-test loop</span><span class="l3">a person</span>
+    </div>
+    <div class="info" id="info" aria-live="polite">Click a box in the diagram to learn what that agent does.</div>
+  </div>
+</section>
+
+<section id="agents">
+  <div class="wrap">
+    <h2>Meet the 24 agents</h2>
+    <p class="sub">Each agent has one narrow job and its own instructions. Keeping jobs small makes each agent easier to trust, test and improve.</p>
+    <div class="groups" id="groups"></div>
+  </div>
+</section>
+
+<section id="safety">
+  <div class="wrap">
+    <h2>Safety rails around every agent</h2>
+    <p class="sub">Automatic checks run underneath the agents, whatever they are doing.</p>
+    <div class="rails">
+      <div class="rail"><b>No destructive commands</b><p>Commands that could delete work or rewrite history are blocked before they run.</p></div>
+      <div class="rail"><b>No secrets leave the machine</b><p>Anything that looks like a password or key is stopped before it can be pushed.</p></div>
+      <div class="rail"><b>Every command is checked</b><p>Each shell command is classified as safe, needs approval, or blocked, before it runs.</p></div>
+      <div class="rail"><b>Code is checked after every edit</b><p>A linter runs automatically each time an agent writes a file.</p></div>
+      <div class="rail"><b>Humans push and merge</b><p>Agents commit locally only. Publishing and merging always need a person.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="why">
+  <div class="wrap">
+    <h2>Why it is built this way</h2>
+    <div class="why">
+      <div><b>Many narrow reviewers beat one broad one</b><p>Each reviewer looks from a single angle, so less slips through.</p></div>
+      <div><b>Challenge before you fix</b><p>A skeptic tries to disprove every finding, which keeps false alarms out of the fix list.</p></div>
+      <div><b>Real tests, not opinions</b><p>Every fix is proven with the project's actual checks before it is kept.</p></div>
+      <div><b>It gets smarter each round</b><p>Each problem becomes a rule or a better check, and what was learned is written down for next time.</p></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="who">Karthik Dholipetta Prasad &middot; AI-Native Backend Engineer</div>
+    <div><a href="https://www.linkedin.com/in/karthik-dp-1922198a/">LinkedIn</a> &middot; <a href="https://github.com/Karthikdp92">GitHub</a></div>
+    <div style="margin-top:6px">Built with plain HTML, SVG and JavaScript. The agents run on Claude Code.</div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  // ---------- Data ----------
+  // Nodes in the diagram: id, short label, x, y (centre), stage number, plain-language description.
+  const W = 158, H = 48;
+  const N = [
+    { id: 'pr',      label: 'Pull request opened', x: 90,   y: 320, s: 1, human: true, d: 'A developer opens a pull request. The review starts automatically, or can be started by hand.' },
+    { id: 'sync',    label: 'Update the code',      x: 265,  y: 170, s: 2, d: 'Brings the working copy up to the latest version of the change and checks whether the main branch needs merging in.' },
+    { id: 'merge',   label: 'Merge main branch',    x: 265,  y: 260, s: 2, d: 'Merges the latest main branch into the change so both sides survive, proves nothing was lost, and keeps it only if the tests pass.' },
+    { id: 'ctx',     label: 'Gather context',       x: 265,  y: 350, s: 2, d: 'Collects everything a reviewer needs: what changed, which files, what live users would be affected, and a copy of the code for test experiments.' },
+    { id: 'cold',    label: 'Outside reviewer',     x: 265,  y: 545, s: 2, d: 'Reviews the change on its own, seeing only what an outside reviewer would see. Its view is compared with the main review later.' },
+    { id: 'runner',  label: 'Start the review',     x: 450,  y: 320, s: 3, d: 'Starts the six reviewers at the same time and collects what they find.' },
+    { id: 'l1',      label: 'Purpose',              x: 640,  y: 110, s: 3, d: 'Checks the change does what was asked, and nothing that was not asked.' },
+    { id: 'l2',      label: 'Odd inputs',           x: 640,  y: 190, s: 3, d: 'Looks for empty values, limits and unusual inputs that could break the code.' },
+    { id: 'l3',      label: 'Timing & errors',      x: 640,  y: 270, s: 3, d: 'Looks for problems when things happen at the same time, and for errors that are not handled.' },
+    { id: 'l4',      label: 'Security',             x: 640,  y: 350, s: 3, d: 'Looks only for ways the change could be misused or leak data.' },
+    { id: 'l5',      label: 'Live impact & tests',  x: 640,  y: 430, s: 3, d: 'Checks what live users would notice, and whether the tests would actually catch a mistake, by deliberately breaking the code to see if a test fails.' },
+    { id: 'l6',      label: 'Team rules',           x: 640,  y: 510, s: 3, d: 'Checks the change against the team’s written rules and lessons from past reviews.' },
+    { id: 'skeptic', label: 'Skeptic',              x: 830,  y: 250, s: 4, d: 'Tries to prove each reported problem is wrong. One skeptic is assigned to each reviewer. Only findings that survive go forward.' },
+    { id: 'synth',   label: 'Write one report',     x: 830,  y: 390, s: 4, d: 'Merges the surviving findings, removes duplicates, and writes one clear review report.' },
+    { id: 'confirm', label: 'Re-prove',             x: 1010, y: 320, s: 4, d: 'Independently re-proves every serious finding, adds anything the outside reviewer found, and produces the final list of what to fix.' },
+    { id: 'fixer',   label: 'Fixer',                x: 1190, y: 250, s: 5, d: 'Fixes one serious problem at a time, then all the small ones together, and saves each fix locally. It never pushes.' },
+    { id: 'gates',   label: 'Run the tests',        x: 1190, y: 390, s: 5, d: 'Runs the project’s real checks after each fix and says whether a failure comes from the change, the main branch or the machine.' },
+    { id: 'rules',   label: 'Turn into rules',      x: 1370, y: 250, s: 6, d: 'Turns each problem into a new rule or a better automatic check, so it is not repeated.' },
+    { id: 'report',  label: 'Report & notes',       x: 1370, y: 390, s: 6, d: 'Completes the report, writes down what was learned so the next session starts informed, and hands over.' },
+    { id: 'human',   label: 'Human approves',       x: 1370, y: 545, s: 6, human: true, d: 'A person reads the report, reviews the fixes, and decides whether to push and merge.' },
+  ];
+  const byId = Object.fromEntries(N.map(n => [n.id, n]));
+  const LENSES = ['l1','l2','l3','l4','l5','l6'];
+
+  // Edges: [from, to, kind]
+  const E = [
+    ['pr','sync'], ['sync','merge'], ['merge','ctx'], ['pr','cold'],
+    ['ctx','runner'],
+    ...LENSES.map(l => ['runner', l]),
+    ...LENSES.map(l => [l, 'skeptic']),
+    ['skeptic','synth'],
+    ['synth','confirm'], ['cold','confirm'],
+    ['confirm','fixer'], ['fixer','gates','loop'], ['gates','fixer','loopback'],
+    ['fixer','rules'], ['rules','report'], ['report','human'],
+  ];
+
+  // Steps of the walk-through.
+  const STEPS = [
+    { stage: '1 · A change arrives', text: 'A developer opens a pull request. The agents start automatically, with no one needing to ask.',
+      nodes: ['pr'], edges: [] },
+    { stage: '2 · Get ready', text: 'Three agents bring the code up to date, merge in the latest main branch, and gather everything a reviewer needs. At the same time an outside reviewer starts its own independent review.',
+      nodes: ['sync','merge','ctx','cold'], edges: ['pr>sync','sync>merge','merge>ctx','pr>cold'] },
+    { stage: '3 · Look for problems', text: 'Six reviewer agents check the change at the same time, each from one angle: purpose, odd inputs, timing and errors, security, live impact and tests, and team rules.',
+      nodes: ['runner', ...LENSES], edges: ['ctx>runner', ...LENSES.map(l => 'runner>' + l)] },
+    { stage: '4 · Challenge the findings', text: 'A skeptic tries to disprove every problem the reviewers reported. Whatever survives is merged into one clear report.',
+      nodes: ['skeptic','synth'], edges: [...LENSES.map(l => l + '>skeptic'), 'skeptic>synth'] },
+    { stage: '4 · Re-prove the serious ones', text: 'Another agent re-proves each serious finding on its own and adds anything the outside reviewer found. This keeps false alarms out of the fix list.',
+      nodes: ['confirm'], edges: ['synth>confirm','cold>confirm'] },
+    { stage: '5 · Fix and test', text: 'The fixer repairs serious problems one at a time, then the small ones together. After every fix, the real tests run. If something fails, it goes back to the fixer.',
+      nodes: ['fixer','gates'], edges: ['confirm>fixer','fixer>gates','gates>fixer'], loop: true },
+    { stage: '6 · Learn from it', text: 'Each problem becomes a new rule or a better check, so it is not repeated. What was learned is written down for the next session.',
+      nodes: ['rules','report'], edges: ['fixer>rules','rules>report'] },
+    { stage: '6 · A human decides', text: 'A person reads the report, reviews the fixes and approves the merge. Agents never push or merge on their own.',
+      nodes: ['human'], edges: ['report>human'] },
+  ];
+
+  // Agent cards (24), grouped.
+  const GROUPS = [
+    { t: 'Getting ready', s: 'Prepare the change for review.', a: [
+      ['Code updater', 'pr-head-sync', 'Brings the working copy up to the latest version of the change.'],
+      ['Branch merger', 'pr-base-merger', 'Merges the main branch in so both sides survive, and proves nothing was lost.'],
+      ['Context collector', 'pr-context-collector', 'Gathers the changed files, who is affected and a test copy of the code.'],
+      ['Outside reviewer', 'pr-cold-reviewer', 'Reviews independently, seeing only what an outside reviewer would.'],
+    ]},
+    { t: 'Finding problems', s: 'Six narrow reviewers, all at once.', a: [
+      ['Review starter', 'pr-review-runner', 'Starts the six reviewers together and stores what they find.'],
+      ['Purpose reviewer', 'pr-lens-intent', 'Does the change do exactly what was asked?'],
+      ['Edge-case reviewer', 'pr-lens-edge-cases', 'What happens with empty, huge or unusual inputs?'],
+      ['Timing & errors reviewer', 'pr-lens-concurrency-errors', 'What if things happen at once, or something fails?'],
+      ['Security reviewer', 'pr-lens-security', 'Could this be misused or leak data?'],
+      ['Live impact & tests reviewer', 'pr-lens-exposure-tests', 'What would users notice, and would the tests catch a mistake?'],
+      ['Team rules reviewer', 'pr-lens-rules', 'Does it follow the team’s rules and past lessons?'],
+    ]},
+    { t: 'Challenging findings', s: 'Only real problems go forward.', a: [
+      ['Skeptic', 'pr-skeptic', 'Tries to prove each reported problem is wrong.'],
+      ['Report writer', 'pr-review-synthesizer', 'Merges what survives into one clear report, without duplicates.'],
+      ['Re-prover', 'pr-finding-confirmer', 'Re-proves every serious finding and builds the fix list.'],
+    ]},
+    { t: 'Fixing and testing', s: 'Fix, prove, repeat.', a: [
+      ['Fixer', 'pr-fixer', 'Fixes one problem at a time and saves each fix locally.'],
+      ['Test runner', 'pr-gate-runner', 'Runs the real checks and explains any failure.'],
+    ]},
+    { t: 'Learning and handing over', s: 'Make the next round better.', a: [
+      ['Rule maker', 'pr-rule-capturer', 'Turns each problem into a rule or a better check.'],
+      ['Closer', 'pr-report-writer', 'Finishes the report, saves what was learned and hands over.'],
+    ]},
+    { t: 'Helpers outside the main flow', s: 'Used before commits and to keep the system healthy.', a: [
+      ['Pre-commit checker', 'pr-preflight-shipper', 'Reviews finished work and drafts the commit and pull request text, but never commits.'],
+      ['Setup checker', 'harness-doctor', 'Confirms the safety rules are actually switched on.'],
+      ['Permission tuner', 'permission-drift-auditor', 'Turns repeated approval prompts into a few general rules.'],
+      ['Knowledge keeper', 'mapping-sync-auditor', 'Spots what was learned but not yet written down.'],
+      ['Dependency fixer', 'lockfile-guardian', 'Rebuilds package files the way the build server expects.'],
+      ['Test double', 'pr-chain-stub', 'A cheap stand-in used to test the pipeline itself.'],
+    ]},
+  ];
+
+  // ---------- Build SVG ----------
+  const svg = document.getElementById('svg');
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; };
+
+  // Stage lanes
+  const lanes = [
+    [1, 'Arrive', 10, 160], [2, 'Get ready', 180, 170], [3, 'Find problems', 365, 360],
+    [4, 'Challenge', 745, 350], [5, 'Fix & test', 1105, 170], [6, 'Learn & decide', 1285, 170],
+  ];
+  const gL = document.getElementById('lanes');
+  lanes.forEach(([n, name, x, w]) => {
+    el('rect', { class: 'lane', x, y: 20, width: w, height: 600, rx: 10 }, gL);
+    const t = el('text', { class: 'lane-label', x: x + 12, y: 44 }, gL); t.textContent = n + ' · ' + name;
+  });
+
+  // Edges
+  const gE = document.getElementById('edges');
+  const edgeEls = {};
+  E.forEach(([a, b, kind]) => {
+    const A = byId[a], B = byId[b];
+    let d;
+    if (kind === 'loop')      d = `M ${A.x + 25} ${A.y + H/2} C ${A.x + 45} ${A.y + 70}, ${B.x + 45} ${B.y - 70}, ${B.x + 25} ${B.y - H/2}`;
+    else if (kind === 'loopback') d = `M ${A.x - 25} ${A.y - H/2} C ${A.x - 45} ${A.y - 70}, ${B.x - 45} ${B.y + 70}, ${B.x - 25} ${B.y + H/2}`;
+    else if (A.x === B.x)     d = `M ${A.x} ${A.y + H/2} L ${B.x} ${B.y - H/2}`;
+    else { const x1 = A.x + W/2, x2 = B.x - W/2, mx = (x1 + x2) / 2; d = `M ${x1} ${A.y} C ${mx} ${A.y}, ${mx} ${B.y}, ${x2} ${B.y}`; }
+    const p = el('path', { class: 'edge' + (kind ? ' loop' : ''), d }, gE);
+    edgeEls[a + '>' + b] = p;
+  });
+
+  // Nodes
+  const gN = document.getElementById('nodes');
+  const nodeEls = {};
+  N.forEach(n => {
+    const g = el('g', { class: 'node' + (n.human ? ' human' : ''), tabindex: 0, role: 'button', 'aria-label': n.label + ': ' + n.d }, gN);
+    el('rect', { x: n.x - W/2, y: n.y - H/2, width: W, height: H, rx: 9 }, g);
+    el('circle', { class: 'badge', cx: n.x - W/2 + 14, cy: n.y, r: 9 }, g);
+    const num = el('text', { class: 'num', x: n.x - W/2 + 14, y: n.y + 4, 'text-anchor': 'middle' }, g); num.textContent = n.s;
+    const t = el('text', { x: n.x + 8, y: n.y + 4.5, 'text-anchor': 'middle' }, g); t.textContent = n.label;
+    const show = () => select(n.id);
+    g.addEventListener('click', show);
+    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); } });
+    nodeEls[n.id] = g;
+  });
+
+  // ---------- Selection ----------
+  const info = document.getElementById('info');
+  function select(id) {
+    Object.values(nodeEls).forEach(g => g.classList.remove('sel'));
+    nodeEls[id].classList.add('sel');
+    const n = byId[id];
+    const extra = LENSES.includes(id) ? ' One of six reviewers that work at the same time.' : '';
+    info.innerHTML = '<b>' + n.label + '.</b> ' + n.d + extra;
+  }
+
+  // ---------- Walk-through ----------
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const capStage = document.getElementById('cap-stage'), capText = document.getElementById('cap-text');
+  const stepcount = document.getElementById('stepcount');
+  const gT = document.getElementById('tokens');
+  const playBtn = document.getElementById('play'), prevBtn = document.getElementById('prev'), nextBtn = document.getElementById('next');
+  let step = -1, timer = null, playing = false, anims = [];
+
+  function clearTokens() { anims.forEach(cancelAnimationFrame); anims = []; gT.innerHTML = ''; }
+
+  function runToken(path, delay, dur, back) {
+    const len = path.getTotalLength();
+    const c = el('circle', { class: 'token' + (back ? ' back' : ''), r: 5.5, opacity: 0 }, gT);
+    let start = null;
+    const tick = ts => {
+      if (start === null) start = ts + delay;
+      const k = Math.max(0, Math.min(1, (ts - start) / dur));
+      if (ts >= start) { const pt = path.getPointAtLength(k * len); c.setAttribute('cx', pt.x); c.setAttribute('cy', pt.y); c.setAttribute('opacity', k < 1 ? 1 : 0); }
+      if (k < 1) anims.push(requestAnimationFrame(tick));
+    };
+    anims.push(requestAnimationFrame(tick));
+  }
+
+  function render() {
+    clearTokens();
+    Object.values(nodeEls).forEach(g => g.classList.remove('on', 'done'));
+    Object.values(edgeEls).forEach(p => p.classList.remove('on'));
+    if (step < 0) {
+      capStage.textContent = 'Overview';
+      capText.textContent = 'Six stages: a change arrives, the agents get ready, six reviewers look for problems, a skeptic challenges every finding, a fixer repairs what survives and tests each fix, and finally the lessons are saved and a human decides.';
+      stepcount.textContent = '';
+    } else {
+      for (let i = 0; i < step; i++) STEPS[i].nodes.forEach(id => nodeEls[id].classList.add('done'));
+      const S = STEPS[step];
+      S.nodes.forEach(id => nodeEls[id].classList.add('on'));
+      S.edges.forEach(k => edgeEls[k] && edgeEls[k].classList.add('on'));
+      capStage.textContent = S.stage;
+      capText.textContent = S.text;
+      stepcount.textContent = 'Step ' + (step + 1) + ' of ' + STEPS.length;
+      if (!reduce) {
+        S.edges.forEach((k, i) => {
+          const p = edgeEls[k]; if (!p) return;
+          if (S.loop && k !== 'confirm>fixer') {
+            // Cycle the fix-and-test loop a few times.
+            const back = k === 'gates>fixer';
+            for (let r = 0; r < 3; r++) runToken(p, 700 + r * 1500 + (back ? 750 : 0), 700, back);
+          } else {
+            runToken(p, (k.startsWith('runner>') || k.endsWith('>skeptic')) ? 0 : i * 350, 1100);
+          }
+        });
+      }
+    }
+    prevBtn.disabled = step < 0;
+    nextBtn.disabled = step >= STEPS.length - 1;
+  }
+
+  function go(n) { step = Math.max(-1, Math.min(STEPS.length - 1, n)); render(); }
+  function stop() { playing = false; clearTimeout(timer); playBtn.innerHTML = '&#9654; Play'; }
+  function play() {
+    playing = true; playBtn.innerHTML = '&#10074;&#10074; Pause';
+    if (step >= STEPS.length - 1) go(-1);
+    const advance = () => {
+      if (!playing) return;
+      if (step >= STEPS.length - 1) { stop(); return; }
+      go(step + 1);
+      timer = setTimeout(advance, STEPS[step].loop ? 5600 : 4200);
+    };
+    advance();
+  }
+  playBtn.addEventListener('click', () => playing ? stop() : play());
+  nextBtn.addEventListener('click', () => { stop(); go(step + 1); });
+  prevBtn.addEventListener('click', () => { stop(); go(step - 1); });
+  document.getElementById('reset').addEventListener('click', () => { stop(); go(-1); });
+
+  // Reduced motion: show every stage as done so the whole picture is visible at once.
+  render();
+  if (reduce) Object.values(nodeEls).forEach(g => g.classList.add('done'));
+
+  // ---------- Cards ----------
+  const groupsEl = document.getElementById('groups');
+  let count = 0;
+  GROUPS.forEach(G => {
+    const box = document.createElement('div'); box.className = 'group';
+    box.innerHTML = '<h3>' + G.t + '</h3><p class="gsub">' + G.s + '</p>';
+    G.a.forEach(([name, id, desc]) => {
+      count++;
+      const c = document.createElement('div'); c.className = 'card';
+      c.innerHTML = '<span class="name">' + name + '</span><span class="id">' + id + '</span><p>' + desc + '</p>';
+      box.appendChild(c);
+    });
+    groupsEl.appendChild(box);
+  });
+  if (count !== 24) console.warn('Expected 24 agents, found', count);
+})();
+</script>
+</body>
+</html>
