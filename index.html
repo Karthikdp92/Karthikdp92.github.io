@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How I use 24 AI agents to review and fix code · Karthik Dholipetta Prasad</title>
-<meta name="description" content="An animated walk-through of a 24-agent AI system that reviews, challenges, fixes and tests every code change, with a human making the final call.">
-<meta property="og:title" content="How I use 24 AI agents to review and fix code">
+<title>How I use 23 AI agents to review and fix code · Karthik Dholipetta Prasad</title>
+<meta name="description" content="An animated walk-through of a 23-agent AI system that reviews, challenges, fixes and tests code changes, how it compares with popular agent tools, and how it avoids wasting tokens.">
+<meta property="og:title" content="How I use 23 AI agents to review and fix code">
 <meta property="og:description" content="Find problems, prove them, fix them, test the fixes. A human still makes the final call.">
 <style>
   :root {
@@ -98,6 +98,21 @@
   .why b { display: block; }
   .why p { margin: 2px 0 0; font-size: 14.5px; color: #36404a; }
 
+  nav.toc { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 20px; font-size: 15px; }
+  .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 14.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 11px 14px; border-top: 1px solid #edf1f3; }
+  thead th { border-top: 0; background: var(--soft); }
+  tbody th { font-weight: 650; width: 23%; }
+  th small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; }
+  .note { color: var(--muted); font-size: 14px; margin: 10px 0 0; max-width: 820px; }
+  .nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 0 0 22px; }
+  .nums div { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .nums b { display: block; font-size: 24px; color: var(--accent); line-height: 1.25; }
+  .nums span { font-size: 14.5px; color: #36404a; }
+  h3.mini { font-size: 17px; margin: 24px 0 6px; }
+  ul.plain { margin: 0; padding-left: 20px; max-width: 820px; } ul.plain li { margin: 6px 0; }
+
   footer { margin-top: 48px; padding: 26px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
   footer .who { color: var(--ink); font-weight: 650; }
 
@@ -112,14 +127,16 @@
 <header class="hero">
   <div class="wrap">
     <p class="eyebrow">Agentic engineering</p>
-    <h1>How I use a team of 24 AI agents to review and fix code</h1>
-    <p class="lede">Every code change is checked by specialised AI agents. They find problems, try to disprove them, fix the real ones and test the fixes. A human still reviews and approves every merge.</p>
+    <h1>How I use a team of 23 AI agents to review and fix code</h1>
+    <p class="lede">Specialised AI agents check my code changes. They find problems, try to disprove them, fix the real ones and test the fixes. A human still reviews and approves every merge.</p>
     <ul class="facts">
-      <li><b>24</b> agents, each with one job</li>
+      <li><b>23</b> agents, each with one job</li>
+      <li><b>14</b> reusable skills</li>
       <li><b>6</b> reviewers working in parallel</li>
       <li>Every finding <b>challenged</b> before it counts</li>
       <li><b>Human</b> makes the final call</li>
     </ul>
+    <nav class="toc" aria-label="On this page"><a href="#flow">Walk-through</a><a href="#need">Why it is needed</a><a href="#compare">Compared with popular tools</a><a href="#tokens-used">Token use</a><a href="#agents">Agents</a><a href="#skills">Skills</a><a href="#safety">Safety</a><a href="#limits">Limits</a></nav>
   </div>
 </header>
 
@@ -145,7 +162,7 @@
     <p class="swipe">Swipe sideways to see the whole diagram.</p>
     <div class="diagram">
       <svg id="svg" viewBox="0 0 1460 640" role="img" aria-labelledby="svg-title svg-desc">
-        <title id="svg-title">Flow of a code change through 24 AI agents</title>
+        <title id="svg-title">Flow of a code change through the AI agents</title>
         <desc id="svg-desc">A pull request is prepared by three agents and an independent reviewer, checked by six parallel reviewer agents, challenged by a skeptic, merged into one report, re-proved, fixed and tested in a loop, turned into new rules, and handed to a human who approves the merge.</desc>
         <g id="lanes"></g>
         <g id="edges"></g>
@@ -160,11 +177,98 @@
   </div>
 </section>
 
+<section id="need">
+  <div class="wrap">
+    <h2>Why I needed this</h2>
+    <p class="sub">AI writes code quickly. The hard part is knowing the code is right, and letting agents work without handing them the keys. Each part answers a problem I ran into.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th scope="col">What went wrong</th><th scope="col">What I built</th></tr></thead>
+      <tbody>
+        <tr><td>Checking a long rule list by hand slipped under pressure. On one change, 5 of 55 rules were actually checked.</td><td>A script counts every rule, checks the ones it can, and names the ones that still need judgement.</td></tr>
+        <tr><td>Saved command approvals grew to 1,509 entries. 88% were exact one-off commands that could never match again, so the prompts kept coming.</td><td>A hook judges what a command does instead of matching its exact text.</td></tr>
+        <tr><td>Two services gave identical answers, which looked like proof that a migration was correct. They were sharing a cache.</td><td>A skill that compares field by field, looks for shared caches, and has a skeptic re-run the checks.</td></tr>
+        <tr><td>Repeat reviews raised points that had already been settled.</td><td>A decision record for each change. A settled point stays settled unless that code changes.</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="compare">
+  <div class="wrap">
+    <h2>How it compares with popular tools</h2>
+    <p class="sub">These are strong, widely used projects, and several ideas here are shared with them. Mine is narrower: it covers one path, from a proposed change to a verified release, for codebases I know well.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th scope="col">Tool</th><th scope="col">What it is good at</th><th scope="col">What I needed on top</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><a href="https://github.com/obra/superpowers">Superpowers</a><small>about 339,000 GitHub stars</small></th><td>A full way of working: clarify, plan, write tests first, build with subagents, verify before finishing.</td><td>Checks that know my codebase&rsquo;s own rules, and proof after release that the right code is live.</td></tr>
+        <tr><th scope="row"><a href="https://github.com/wshobson/agents">wshobson/agents</a><small>about 44,000 stars; 199 agents, 186 skills</small></th><td>A broad library of specialists that works across many AI coding tools.</td><td>A fixed sequence in which each agent hands evidence to the next.</td></tr>
+        <tr><th scope="row"><a href="https://github.com/VoltAgent/awesome-claude-code-subagents">VoltAgent subagents</a><small>about 27,000 stars; 100+ agents</small></th><td>Ready-made experts by language, platform and role.</td><td>Agents split by the kind of mistake they look for, not by job title.</td></tr>
+        <tr><th scope="row"><a href="https://github.com/anthropics/claude-plugins-official/tree/main/plugins/code-review">Anthropic&rsquo;s code-review plugin</a><small>the closest match</small></th><td>Parallel reviewers, then a validation step that removes weak findings. It reports what it finds.</td><td>The steps after the report: fix one serious problem at a time, run the real tests, record the decision, turn the lesson into a rule.</td></tr>
+        <tr><th scope="row"><a href="https://github.com/anthropics/claude-plugins-official/tree/main/plugins/security-guidance">Anthropic&rsquo;s security-guidance plugin</a></th><td>Warns about dangerous code patterns, and looks for live keys when code is committed.</td><td>Control over what the agents themselves may run, with approvals limited to one workflow and one project.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Based on each project&rsquo;s public documentation and star counts on 17 December 2026. Stars show interest, not quality or active use. I did not run these tools side by side with mine.</p>
+  </div>
+</section>
+
+<section id="tokens-used">
+  <div class="wrap">
+    <h2>Spending tokens where they matter</h2>
+    <p class="sub">Many agents cost more than one. <a href="https://www.anthropic.com/engineering/multi-agent-research-system">Anthropic reports</a> that multi-agent systems use about 15 times the tokens of a chat. So a full review is saved for when it is worth it, and everything around it is kept lean.</p>
+    <div class="nums">
+      <div><b>0.9&ndash;1.4M tokens</b><span>for a full six-reviewer pass, taking 5 to 14 minutes (two recorded runs)</span></div>
+      <div><b>14 of 32</b><span>recorded review rounds did not need a full pass: 9 looked only at what changed and 5 had nothing new to review</span></div>
+      <div><b>About 9%</b><span>of my agent and skill instructions load at the start. The rest loads only when used</span></div>
+      <div><b>94%</b><span>of about 11,000 agent commands were cleared by the safety hook without interrupting me</span></div>
+    </div>
+    <div class="why">
+      <div><b>Review only what changed</b><p>After the first full pass, later rounds read the new changes and skip points already decided.</p></div>
+      <div><b>Check before spending</b><p>A quick file comparison spots rounds with nothing new. One such round had cost about 1.2M tokens for a single out-of-scope finding.</p></div>
+      <div><b>No findings, no skeptic</b><p>If a reviewer finds nothing, its skeptic never starts. Each skeptic used 66,000 to 91,000 tokens in the recorded runs.</p></div>
+      <div><b>Gather once, share with all</b><p>One agent prepares the change, file list and test map. Reviewers search it and read short sections.</p></div>
+      <div><b>Scripts before models</b><p>77 of my 137 review rules have a script check, which uses no model tokens to run.</p></div>
+      <div><b>Small, separate contexts</b><p>Each job starts fresh and passes on a short result, not its whole conversation.</p></div>
+      <div><b>Write down what was learned</b><p>Agents read project notes first, so they spend less time rediscovering how the code works.</p></div>
+      <div><b>A lighter model where it fits</b><p>The outside reviewer and the test stand-in run on smaller models.</p></div>
+    </div>
+    <p class="note">Measured from my own logs up to 17 December 2026. I have not run a controlled before-and-after test, so I do not claim a total percentage saved.</p>
+  </div>
+</section>
+
 <section id="agents">
   <div class="wrap">
-    <h2>Meet the 24 agents</h2>
-    <p class="sub">Each agent has one narrow job and its own instructions. Keeping jobs small makes each agent easier to trust, test and improve.</p>
+    <h2>Meet the 23 agents</h2>
+    <p class="sub">Each agent has one narrow job and its own instructions. Keeping jobs small makes each agent easier to trust, test and improve. A small stand-in agent, used only to test the pipeline, is listed but not counted.</p>
     <div class="groups" id="groups"></div>
+  </div>
+</section>
+
+<section id="skills">
+  <div class="wrap">
+    <h2>The 14 skills</h2>
+    <p class="sub">A skill is a written procedure an agent loads only when the task calls for it.</p>
+    <div class="groups">
+      <div class="group"><h3>Review and fix</h3><p class="gsub">Take a change from first look to ready.</p>
+        <div class="card"><span class="name">Review before commit</span><p>Checks unfinished work the way the final reviewer will see it.</p></div>
+        <div class="card"><span class="name">Full code review</span><p>Runs the six reviewers, then the fixes.</p></div>
+        <div class="card"><span class="name">Answer review comments</span><p>Works through people&rsquo;s comments, one fix at a time.</p></div>
+        <div class="card"><span class="name">Resolve conflicts</span><p>Merges both sides and proves nothing was lost.</p></div>
+        <div class="card"><span class="name">Request a re-review</span><p>Asks for a fresh look after the comments are handled.</p></div>
+      </div>
+      <div class="group"><h3>Prove it works</h3><p class="gsub">Evidence from tests and live systems.</p>
+        <div class="card"><span class="name">Quality gates</span><p>Runs the checks the build server really runs.</p></div>
+        <div class="card"><span class="name">Release check</span><p>Confirms the new code is live, using cases where old and new behave differently.</p></div>
+        <div class="card"><span class="name">Migration check</span><p>Compares a new service with the old one, field by field.</p></div>
+        <div class="card"><span class="name">Content tag check</span><p>Follows a tag change through search, API and web pages.</p></div>
+      </div>
+      <div class="group"><h3>Keep the system healthy</h3><p class="gsub">Rules, knowledge and permissions.</p>
+        <div class="card"><span class="name">Compile rules</span><p>Builds settings for several AI tools from one source.</p></div>
+        <div class="card"><span class="name">Update knowledge</span><p>Saves what a session learned for the next one.</p></div>
+        <div class="card"><span class="name">Safety check</span><p>Confirms the guardrails are switched on.</p></div>
+        <div class="card"><span class="name">Tidy permissions</span><p>Replaces piles of one-off approvals with a few clear rules.</p></div>
+        <div class="card"><span class="name">Create tickets</span><p>Writes work items in the team&rsquo;s expected format.</p></div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -175,7 +279,7 @@
     <div class="rails">
       <div class="rail"><b>No destructive commands</b><p>Commands that could delete work or rewrite history are blocked before they run.</p></div>
       <div class="rail"><b>No secrets leave the machine</b><p>Anything that looks like a password or key is stopped before it can be pushed.</p></div>
-      <div class="rail"><b>Every command is checked</b><p>Each shell command is classified as safe, needs approval, or blocked, before it runs.</p></div>
+      <div class="rail"><b>Every command is checked</b><p>Each shell command is classified as safe, needs approval, or blocked, before it runs. The hook has 368 automated tests of its own.</p></div>
       <div class="rail"><b>Code is checked after every edit</b><p>A linter runs automatically each time an agent writes a file.</p></div>
       <div class="rail"><b>Humans push and merge</b><p>Agents commit locally only. Publishing and merging always need a person.</p></div>
     </div>
@@ -191,6 +295,18 @@
       <div><b>Real tests, not opinions</b><p>Every fix is proven with the project's actual checks before it is kept.</p></div>
       <div><b>It gets smarter each round</b><p>Each problem becomes a rule or a better check, and what was learned is written down for next time.</p></div>
     </div>
+  </div>
+</section>
+
+<section id="limits">
+  <div class="wrap">
+    <h2>Limits, and what comes next</h2>
+    <ul class="plain">
+      <li><b>It is built for one way of working.</b> The rules and checks are tuned to codebases I know. The public libraries are far easier to pick up and use anywhere.</li>
+      <li><b>It is not cheap.</b> A full pass suits important changes, not a one-line fix.</li>
+      <li><b>The safety hook is one layer.</b> If it fails, commands fall back to the normal permission rules.</li>
+      <li><b>Next:</b> a fixed set of changes with known bugs, to measure what the reviewers catch and miss, and whether smaller models do as well for some of them.</li>
+    </ul>
   </div>
 </section>
 </main>
@@ -209,7 +325,7 @@
   // Nodes in the diagram: id, short label, x, y (centre), stage number, plain-language description.
   const W = 158, H = 48;
   const N = [
-    { id: 'pr',      label: 'Pull request opened', x: 90,   y: 320, s: 1, human: true, d: 'A developer opens a pull request. The review starts automatically, or can be started by hand.' },
+    { id: 'pr',      label: 'Pull request opened', x: 90,   y: 320, s: 1, human: true, d: 'A developer opens a pull request and starts the review with one command.' },
     { id: 'sync',    label: 'Update the code',      x: 265,  y: 170, s: 2, d: 'Brings the working copy up to the latest version of the change and checks whether the main branch needs merging in.' },
     { id: 'merge',   label: 'Merge main branch',    x: 265,  y: 260, s: 2, d: 'Merges the latest main branch into the change so both sides survive, proves nothing was lost, and keeps it only if the tests pass.' },
     { id: 'ctx',     label: 'Gather context',       x: 265,  y: 350, s: 2, d: 'Collects everything a reviewer needs: what changed, which files, what live users would be affected, and a copy of the code for test experiments.' },
@@ -247,7 +363,7 @@
 
   // Steps of the walk-through.
   const STEPS = [
-    { stage: '1 · A change arrives', text: 'A developer opens a pull request. The agents start automatically, with no one needing to ask.',
+    { stage: '1 · A change arrives', text: 'A developer opens a pull request and starts the review with one command. The agents then work through it unattended.',
       nodes: ['pr'], edges: [] },
     { stage: '2 · Get ready', text: 'Three agents bring the code up to date, merge in the latest main branch, and gather everything a reviewer needs. At the same time an outside reviewer starts its own independent review.',
       nodes: ['sync','merge','ctx','cold'], edges: ['pr>sync','sync>merge','merge>ctx','pr>cold'] },
@@ -298,7 +414,7 @@
     { t: 'Helpers outside the main flow', s: 'Used before commits and to keep the system healthy.', a: [
       ['Pre-commit checker', 'pr-preflight-shipper', 'Reviews finished work and drafts the commit and pull request text, but never commits.'],
       ['Setup checker', 'harness-doctor', 'Confirms the safety rules are actually switched on.'],
-      ['Permission tuner', 'permission-drift-auditor', 'Turns repeated approval prompts into a few general rules.'],
+      ['Permission tuner', 'permission-drift-auditor', 'Proposes a few general rules to replace repeated approval prompts. A person decides.'],
       ['Knowledge keeper', 'mapping-sync-auditor', 'Spots what was learned but not yet written down.'],
       ['Dependency fixer', 'lockfile-guardian', 'Rebuilds package files the way the build server expects.'],
       ['Test double', 'pr-chain-stub', 'A cheap stand-in used to test the pipeline itself.'],
@@ -452,7 +568,7 @@
     });
     groupsEl.appendChild(box);
   });
-  if (count !== 24) console.warn('Expected 24 agents, found', count);
+  if (count !== 24) console.warn('Expected 23 agents and 1 stand-in, found', count);
 })();
 </script>
 </body>
